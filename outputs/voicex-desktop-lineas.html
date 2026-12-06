@@ -1,0 +1,323 @@
+<div id="voicex-desktop-lineas" class="viz-dotted-background">
+  <style>
+    #voicex-desktop-lineas {
+      padding: 12px;
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #voicex-desktop-lineas .vx-panel {
+      color-scheme: dark;
+      --vx-text: #f3eff6;
+      --vx-muted: #c8c0ce;
+      --vx-line: #39343f;
+      --vx-accent: #a9bbff;
+      overflow: hidden;
+      color: var(--vx-text);
+      background: #1d1b20;
+      border: 1px solid var(--vx-line);
+      border-radius: 12px;
+    }
+    #voicex-desktop-lineas .vx-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 18px 12px;
+    }
+    #voicex-desktop-lineas .vx-actor {
+      position: relative;
+      display: block;
+    }
+    #voicex-desktop-lineas .vx-actor span {
+      position: absolute;
+      top: -9px;
+      left: 10px;
+      padding-inline: 4px;
+      background: #1d1b20;
+      color: var(--vx-muted);
+      font-size: 12px;
+    }
+    #voicex-desktop-lineas select {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 40px;
+      padding: 6px 12px;
+      border: 1px solid #736d7a;
+      border-radius: 5px;
+      background: #1d1b20;
+      color: inherit;
+      font: inherit;
+    }
+    #voicex-desktop-lineas .vx-timing {
+      color: var(--vx-muted);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    #voicex-desktop-lineas .vx-original {
+      margin: 0 18px 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #203883;
+      color: #fff;
+      font-size: 18px;
+    }
+    #voicex-desktop-lineas .vx-original small {
+      display: block;
+      margin-top: 2px;
+      font-size: 14px;
+      color: #e0e7ff;
+    }
+    #voicex-desktop-lineas .vx-list {
+      margin: 0;
+      padding: 0 18px 12px;
+      border: 0;
+      min-inline-size: 0;
+    }
+    #voicex-desktop-lineas .vx-row {
+      display: grid;
+      grid-template-columns: 102px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 16px;
+      box-sizing: border-box;
+      min-height: 67px;
+      padding: 10px 8px;
+      border-top: 1px solid var(--vx-line);
+    }
+    #voicex-desktop-lineas .vx-row:has(:checked) {
+      background: #25283a;
+      box-shadow: inset 3px 0 var(--vx-accent);
+    }
+    #voicex-desktop-lineas .vx-label, #voicex-desktop-lineas .vx-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    #voicex-desktop-lineas .vx-label {
+      font-weight: 600;
+    }
+    #voicex-desktop-lineas input[type="radio"] {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      accent-color: var(--vx-accent);
+    }
+    #voicex-desktop-lineas .vx-text, #voicex-desktop-lineas textarea {
+      margin: 0;
+      font: inherit;
+      font-size: var(--vx-translation-size, 22px);
+      line-height: 1.32;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    #voicex-desktop-lineas .vx-overflow { color: #ff887f; }
+    #voicex-desktop-lineas .vx-cps {
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #27382d;
+      color: #e3f2e7;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    #voicex-desktop-lineas button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      min-height: 34px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--vx-muted);
+      font: inherit;
+    }
+    #voicex-desktop-lineas button:hover:not(:disabled),
+    #voicex-desktop-lineas button[aria-pressed="true"] {
+      background: #38354a;
+      color: var(--vx-text);
+    }
+    #voicex-desktop-lineas button:disabled { opacity: .55; }
+    #voicex-desktop-lineas button svg { width: 17px; height: 17px; }
+    #voicex-desktop-lineas .vx-edit:has(.vx-save:not([hidden])) svg { display: none; }
+    #voicex-desktop-lineas .vx-voice-label { padding-inline-start: 25px; }
+    #voicex-desktop-lineas .vx-hint { color: var(--vx-muted); font-size: 16px; }
+    #voicex-desktop-lineas .vx-use { padding-inline: 10px; background: #37343c; }
+    #voicex-desktop-lineas textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 64px;
+      padding: 5px 8px;
+      resize: vertical;
+      border: 1px solid #736d7a;
+      border-radius: 6px;
+      background: #15141a;
+      color: inherit;
+    }
+    #voicex-desktop-lineas [hidden] { display: none; }
+    @media (max-width: 650px) {
+      #voicex-desktop-lineas { padding: 8px; }
+      #voicex-desktop-lineas .vx-header { gap: 8px; }
+      #voicex-desktop-lineas .vx-row { grid-template-columns: 1fr auto; gap: 6px 10px; }
+      #voicex-desktop-lineas .vx-actions { grid-column: 2; grid-row: 1; }
+      #voicex-desktop-lineas .vx-content { grid-column: 1 / -1; }
+    }
+    @media (max-width: 420px) {
+      #voicex-desktop-lineas .vx-header { grid-template-columns: minmax(0, 1fr) auto; }
+      #voicex-desktop-lineas .vx-timing { grid-row: 2; }
+      #voicex-desktop-lineas .vx-flag { grid-column: 2; grid-row: 1; }
+      #voicex-desktop-lineas .vx-row { padding-inline: 5px; }
+      #voicex-desktop-lineas .vx-actions { gap: 4px; }
+      #voicex-desktop-lineas .vx-voice-label { padding-inline-start: 0; }
+    }
+  </style>
+
+  <section class="vx-panel" aria-label="Opciones de traducción de VoiceX para PC y Mac">
+    <header class="vx-header">
+      <label class="vx-actor"><span>Actor</span><select><option>Byodoin</option></select></label>
+      <div class="vx-timing">Line 208 • 0:18:35.68 → 0:18:39.91</div>
+      <button class="vx-flag cursor-interaction" type="button" aria-label="Marcar línea" aria-pressed="false"><i data-lucide="flag" aria-hidden="true"></i></button>
+    </header>
+
+    <div class="vx-original">
+      <span lang="ja">崖から戻り、種ヶ島とダブルスを組むことになってからも、</span>
+      <small lang="ja-Latn">gake kara modori, tanegashima to daburusu wo kumu koto ni natte kara mo,</small>
+    </div>
+
+    <fieldset class="vx-list" aria-label="Opciones de traducción">
+      <div class="vx-row">
+        <label class="vx-label cursor-interaction"><input type="radio" name="vx-desktop-translation" value="FINAL" checked> FINAL</label>
+        <div class="vx-content"><p class="vx-text" lang="es">Incluso tras volver del acantilado<br>y formar pareja con Tanegashima,</p></div>
+        <div class="vx-actions"><span class="vx-cps">CPS 15.6</span><button type="button" class="vx-edit cursor-interaction" aria-label="Editar FINAL"><i data-lucide="pencil" aria-hidden="true"></i></button></div>
+      </div>
+      <div class="vx-row">
+        <label class="vx-label cursor-interaction"><input type="radio" name="vx-desktop-translation" value="GPT"> GPT</label>
+        <div class="vx-content"><p class="vx-text" lang="es">Incluso después de volver del acantilado <span class="vx-overflow">y formar pareja de dobles con Tanegashima,</span></p></div>
+        <div class="vx-actions"><span class="vx-cps">CPS 19.6</span><button type="button" class="vx-edit cursor-interaction" aria-label="Editar GPT"><i data-lucide="pencil" aria-hidden="true"></i></button></div>
+      </div>
+      <div class="vx-row">
+        <label class="vx-label cursor-interaction"><input type="radio" name="vx-desktop-translation" value="Claude"> Claude</label>
+        <div class="vx-content"><p class="vx-text" lang="es">Incluso después de volver del acantilado <span class="vx-overflow">y formar dobles con Tanegashima,</span></p></div>
+        <div class="vx-actions"><span class="vx-cps">CPS 17.3</span><button type="button" class="vx-edit cursor-interaction" aria-label="Editar Claude"><i data-lucide="pencil" aria-hidden="true"></i></button></div>
+      </div>
+      <div class="vx-row">
+        <label class="vx-label cursor-interaction"><input type="radio" name="vx-desktop-translation" value="Gemini"> Gemini</label>
+        <div class="vx-content"><p class="vx-text" lang="es">Incluso tras regresar del acantilado y f<span class="vx-overflow">ormar pareja de dobles con Tanegashima,</span></p></div>
+        <div class="vx-actions"><span class="vx-cps">CPS 18.7</span><button type="button" class="vx-edit cursor-interaction" aria-label="Editar Gemini"><i data-lucide="pencil" aria-hidden="true"></i></button></div>
+      </div>
+      <div class="vx-row">
+        <label class="vx-label cursor-interaction"><input type="radio" name="vx-desktop-translation" value="DeepSeek"> DeepSeek</label>
+        <div class="vx-content"><p class="vx-text" lang="es">Incluso tras volver del acantilado y for<span class="vx-overflow">mar pareja con Tanegashima,</span></p></div>
+        <div class="vx-actions"><span class="vx-cps">CPS 15.8</span><button type="button" class="vx-edit cursor-interaction" aria-label="Editar DeepSeek"><i data-lucide="pencil" aria-hidden="true"></i></button></div>
+      </div>
+      <div class="vx-row vx-voice">
+        <span class="vx-label vx-voice-label">My voice</span>
+        <div class="vx-content"><p class="vx-text" lang="es" hidden></p><p class="vx-text vx-hint">Press the microphone and dictate your translation.</p></div>
+        <div class="vx-actions">
+          <button type="button" aria-label="Micrófono de demostración" disabled><i data-lucide="mic" aria-hidden="true"></i></button>
+          <button type="button" aria-label="Asistencia de traducción" disabled><i data-lucide="wand-sparkles" aria-hidden="true"></i></button>
+          <button type="button" class="vx-edit cursor-interaction" aria-label="Editar My voice"><i data-lucide="pencil" aria-hidden="true"></i></button>
+          <button type="button" class="vx-use cursor-interaction" disabled>Use</button>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+
+  <script>
+    (() => {
+      const root = document.getElementById('voicex-desktop-lineas');
+      const flag = root.querySelector('.vx-flag');
+      const voiceText = root.querySelector('.vx-voice .vx-text');
+      const useVoice = root.querySelector('.vx-use');
+
+      flag.addEventListener('click', () => {
+        flag.setAttribute('aria-pressed', String(flag.getAttribute('aria-pressed') === 'false'));
+      });
+
+      function updateTranslation(paragraph, value, cps) {
+        paragraph.replaceChildren();
+        const lines = value.split('\n');
+        lines.forEach((line, index) => {
+          if (index) paragraph.append(document.createElement('br'));
+          paragraph.append(line.slice(0, 40));
+          if (line.length > 40) {
+            const overflow = document.createElement('span');
+            overflow.className = 'vx-overflow';
+            overflow.textContent = line.slice(40);
+            paragraph.append(overflow);
+          }
+        });
+        if (cps) cps.textContent = `CPS ${(lines.join('').length / 4.23).toFixed(1)}`;
+      }
+
+      root.querySelectorAll('.vx-edit').forEach(button => {
+        const row = button.closest('.vx-row');
+        const text = row.querySelector('.vx-text');
+        const hint = row.querySelector('.vx-hint');
+        const cps = row.querySelector('.vx-cps');
+        const editor = document.createElement('textarea');
+        const label = button.getAttribute('aria-label');
+        const saveLabel = document.createElement('span');
+        saveLabel.className = 'vx-save';
+        saveLabel.textContent = 'Save';
+        saveLabel.hidden = true;
+        button.append(saveLabel);
+        editor.hidden = true;
+        editor.setAttribute('aria-label', label);
+        text.after(editor);
+        let originalText = '';
+
+        function finish(save) {
+          if (save && editor.value.trim() !== originalText) {
+            updateTranslation(text, editor.value.trim(), cps);
+          }
+          text.hidden = Boolean(hint && !text.textContent);
+          editor.hidden = true;
+          saveLabel.hidden = true;
+          button.setAttribute('aria-label', label);
+          if (hint) {
+            hint.hidden = !text.hidden;
+            useVoice.disabled = text.hidden;
+          }
+        }
+
+        button.addEventListener('click', () => {
+          if (!editor.hidden) {
+            finish(true);
+            return;
+          }
+          originalText = text.hidden ? '' : text.innerText;
+          editor.value = originalText;
+          text.hidden = true;
+          if (hint) hint.hidden = true;
+          editor.hidden = false;
+          saveLabel.hidden = false;
+          button.setAttribute('aria-label', 'Guardar traducción');
+          editor.focus();
+        });
+        editor.addEventListener('keydown', event => {
+          if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+            event.preventDefault();
+            finish(event.key !== 'Escape');
+            button.focus();
+          }
+        });
+      });
+
+      useVoice.addEventListener('click', () => {
+        const final = root.querySelector('.vx-row');
+        updateTranslation(final.querySelector('.vx-text'), voiceText.innerText, final.querySelector('.vx-cps'));
+        final.querySelector('input').checked = true;
+      });
+
+      if (globalThis.Tweak) {
+        const panel = root.querySelector('.vx-panel');
+        const options = { size: 22 };
+        const tweak = new Tweak({
+          container: panel,
+          onChange: () => panel.style.setProperty('--vx-translation-size', `${options.size}px`),
+        });
+        tweak.addSlider(options, 'size', { label: 'Tamaño de las traducciones', min: 18, max: 28, unit: 'px' });
+      }
+    })();
+  </script>
+</div>

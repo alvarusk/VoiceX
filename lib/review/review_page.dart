@@ -1130,6 +1130,8 @@ If in doubt, prefer these spellings as-is.
                 SizedBox(
                   width: isMobile
                       ? MediaQuery.sizeOf(context).width * 0.55
+                      : _isWindowsOrMacOS
+                      ? math.min(600, MediaQuery.sizeOf(context).width * 0.75)
                       : 600,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1477,8 +1479,8 @@ If in doubt, prefer these spellings as-is.
                           minPaneWidth,
                           availableWidth - leftWidth,
                         );
-                        // Keep the three grid rows visible on
-                        // laptop screens before giving extra height to video.
+                        // Reserve space for translation options before
+                        // giving extra height to the video.
                         final desktopVideoHeight = math.min(
                           _videoHeight,
                           math.max(112.0, constraints.maxHeight - 440 - 156),
@@ -2380,12 +2382,18 @@ class _LineCard extends StatelessWidget {
       if (romanDialogue.isNotEmpty) romanDialogue,
     ].join('\n');
 
+    final desktopRows = !sourceReview && _isWindowsOrMacOS;
     final desktop =
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.macOS ||
         defaultTargetPlatform == TargetPlatform.linux;
-    if (desktop && MediaQuery.sizeOf(context).width >= 720) {
-      return _buildDesktopGrid(context, title, originCombined, gptLabel);
+    if (desktopRows || (desktop && MediaQuery.sizeOf(context).width >= 720)) {
+      return _buildDesktopCard(
+        title,
+        originCombined,
+        gptLabel,
+        rows: desktopRows,
+      );
     }
 
     return Padding(
@@ -2440,83 +2448,7 @@ class _LineCard extends StatelessWidget {
                 _SourceBlock(label: 'Gloss', text: line.gloss ?? ''),
               const SizedBox(height: 12),
 
-              // Candidates with CPS
-              if (showFinal && (line.candFinal ?? '').isNotEmpty)
-                _CandidateTile(
-                  label: 'FINAL',
-                  text: line.candFinal!,
-                  cps: _calcCps(line, line.candFinal!),
-                  cpsColor: _cpsColor(_calcCps(line, line.candFinal!)),
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'final',
-                  onTap: () => onTapCandidate('final', line.candFinal!, 'tap'),
-                  onEdit: () => onEditCandidate('final', line.candFinal!),
-                ),
-              if (showGpt && (line.candGpt ?? '').isNotEmpty)
-                _CandidateTile(
-                  label: gptLabel,
-                  text: line.candGpt!,
-                  cps: _calcCps(line, line.candGpt!),
-                  cpsColor: _cpsColor(_calcCps(line, line.candGpt!)),
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'gpt',
-                  onTap: () => onTapCandidate('gpt', line.candGpt!, 'tap'),
-                  onEdit: () => onEditCandidate('gpt', line.candGpt!),
-                ),
-              if (showClaude && (line.candClaude ?? '').isNotEmpty)
-                _CandidateTile(
-                  label: 'Claude',
-                  text: line.candClaude!,
-                  cps: _calcCps(line, line.candClaude!),
-                  cpsColor: _cpsColor(_calcCps(line, line.candClaude!)),
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'claude',
-                  onTap: () =>
-                      onTapCandidate('claude', line.candClaude!, 'tap'),
-                  onEdit: () => onEditCandidate('claude', line.candClaude!),
-                ),
-              if (showGemini && (line.candGemini ?? '').isNotEmpty)
-                _CandidateTile(
-                  label: 'Gemini',
-                  text: line.candGemini!,
-                  cps: _calcCps(line, line.candGemini!),
-                  cpsColor: _cpsColor(_calcCps(line, line.candGemini!)),
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'gemini',
-                  onTap: () =>
-                      onTapCandidate('gemini', line.candGemini!, 'tap'),
-                  onEdit: () => onEditCandidate('gemini', line.candGemini!),
-                ),
-              if (showDeepseek && (line.candDeepseek ?? '').isNotEmpty)
-                _CandidateTile(
-                  label: 'DeepSeek',
-                  text: line.candDeepseek!,
-                  cps: _calcCps(line, line.candDeepseek!),
-                  cpsColor: _cpsColor(_calcCps(line, line.candDeepseek!)),
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'deepseek',
-                  onTap: () =>
-                      onTapCandidate('deepseek', line.candDeepseek!, 'tap'),
-                  onEdit: () => onEditCandidate('deepseek', line.candDeepseek!),
-                ),
-
-              const SizedBox(height: 12),
-              if (!sourceReview)
-                _VoiceTile(
-                  text: line.candVoice ?? '',
-                  isSelected:
-                      (line.selectedSource ?? '').toLowerCase() == 'voice',
-                  isListening: isLocalListening,
-                  isRecordingOpenAi: isOpenAiRecording,
-                  openAiBusy: openAiBusy,
-                  statusText: statusText,
-                  cps: _calcCps(line, line.candVoice ?? ''),
-                  cpsColor: _cpsColor(_calcCps(line, line.candVoice ?? '')),
-                  onMic: onMic,
-                  onRefine: onRefine,
-                  onUse: (t) => onTapCandidate('voice', t, 'voice'),
-                  onEdit: () => onEditCandidate('voice', line.candVoice ?? ''),
-                ),
+              ..._translationTiles(gptLabel, _TranslationLayout.mobile),
             ],
           ),
         ),
@@ -2524,12 +2456,108 @@ class _LineCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDesktopGrid(
-    BuildContext context,
+  Widget _buildDesktopCard(
     String title,
     String origin,
-    String gptLabel,
-  ) {
+    String gptLabel, {
+    required bool rows,
+  }) {
+    final header = <Widget>[
+      Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: ActorEditor(
+              key: ValueKey('actor-${line.lineId}'),
+              initialValue: line.name ?? '',
+              actors: actors,
+              onSave: onSaveActor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(flex: 2, child: Text(title)),
+          IconButton(
+            tooltip: 'Mark doubt',
+            icon: Icon(line.doubt ? Icons.flag : Icons.outlined_flag),
+            onPressed: onToggleDoubt,
+          ),
+          if (line.reviewed) const Icon(Icons.check_circle, size: 18),
+        ],
+      ),
+      if (origin.isNotEmpty)
+        _SourceBlock(label: '', text: origin, highlight: true, compact: true),
+      if ((line.gloss ?? '').isNotEmpty)
+        _SourceBlock(label: 'Gloss', text: line.gloss!, compact: true),
+    ];
+    final tiles = _translationTiles(
+      gptLabel,
+      rows ? _TranslationLayout.rows : _TranslationLayout.grid,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: rows
+              ? ListView(
+                  key: const ValueKey('desktop-review-rows'),
+                  children: [...header, const SizedBox(height: 4), ...tiles],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...header,
+                    if (sourceReview)
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: TextFormField(
+                            key: ValueKey('review-note-${line.lineId}'),
+                            initialValue: line.reviewNote ?? '',
+                            minLines: 2,
+                            maxLines: null,
+                            decoration: const InputDecoration(
+                              labelText: 'Note',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: onNoteChanged,
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final rows = (tiles.length / 2).ceil();
+                            return GridView.builder(
+                              key: const ValueKey('desktop-review-grid'),
+                              padding: const EdgeInsets.only(top: 4),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 8,
+                                    mainAxisSpacing: 8,
+                                    mainAxisExtent: math.max(
+                                      96,
+                                      (constraints.maxHeight -
+                                              4 -
+                                              (rows - 1) * 8) /
+                                          rows,
+                                    ),
+                                  ),
+                              itemCount: tiles.length,
+                              itemBuilder: (context, index) => tiles[index],
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _translationTiles(String gptLabel, _TranslationLayout layout) {
     final candidates = <({String source, String label, String text})>[
       if (showFinal && (line.candFinal ?? '').isNotEmpty)
         (source: 'final', label: 'FINAL', text: line.candFinal!),
@@ -2542,127 +2570,39 @@ class _LineCard extends StatelessWidget {
       if (showDeepseek && (line.candDeepseek ?? '').isNotEmpty)
         (source: 'deepseek', label: 'DeepSeek', text: line.candDeepseek!),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: ActorEditor(
-                      key: ValueKey('actor-${line.lineId}'),
-                      initialValue: line.name ?? '',
-                      actors: actors,
-                      onSave: onSaveActor,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(flex: 2, child: Text(title)),
-                  IconButton(
-                    tooltip: 'Mark doubt',
-                    icon: Icon(line.doubt ? Icons.flag : Icons.outlined_flag),
-                    onPressed: onToggleDoubt,
-                  ),
-                  if (line.reviewed) const Icon(Icons.check_circle, size: 18),
-                ],
-              ),
-              if (origin.isNotEmpty)
-                _SourceBlock(
-                  label: '',
-                  text: origin,
-                  highlight: true,
-                  compact: true,
-                ),
-              if ((line.gloss ?? '').isNotEmpty)
-                _SourceBlock(label: 'Gloss', text: line.gloss!, compact: true),
-              if (sourceReview)
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: TextFormField(
-                      key: ValueKey('review-note-${line.lineId}'),
-                      initialValue: line.reviewNote ?? '',
-                      minLines: 2,
-                      maxLines: null,
-                      decoration: const InputDecoration(
-                        labelText: 'Note',
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: onNoteChanged,
-                    ),
-                  ),
-                )
-              else
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final tiles = <Widget>[
-                        for (final candidate in candidates)
-                          _CandidateTile(
-                            grid: true,
-                            label: candidate.label,
-                            text: candidate.text,
-                            cps: _calcCps(line, candidate.text),
-                            cpsColor: _cpsColor(_calcCps(line, candidate.text)),
-                            isSelected: line.selectedSource == candidate.source,
-                            onTap: () => onTapCandidate(
-                              candidate.source,
-                              candidate.text,
-                              'tap',
-                            ),
-                            onEdit: () => onEditCandidate(
-                              candidate.source,
-                              candidate.text,
-                            ),
-                          ),
-                        _VoiceTile(
-                          grid: true,
-                          text: line.candVoice ?? '',
-                          isSelected: line.selectedSource == 'voice',
-                          isListening: isLocalListening,
-                          isRecordingOpenAi: isOpenAiRecording,
-                          openAiBusy: openAiBusy,
-                          statusText: statusText,
-                          cps: _calcCps(line, line.candVoice ?? ''),
-                          cpsColor: _cpsColor(
-                            _calcCps(line, line.candVoice ?? ''),
-                          ),
-                          onMic: onMic,
-                          onRefine: onRefine,
-                          onUse: (text) =>
-                              onTapCandidate('voice', text, 'voice'),
-                          onEdit: () =>
-                              onEditCandidate('voice', line.candVoice ?? ''),
-                        ),
-                      ];
-                      final rows = (tiles.length / 2).ceil();
-                      return GridView.builder(
-                        key: const ValueKey('desktop-review-grid'),
-                        padding: const EdgeInsets.only(top: 4),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                          mainAxisExtent: math.max(
-                            96,
-                            (constraints.maxHeight - 4 - (rows - 1) * 8) / rows,
-                          ),
-                        ),
-                        itemCount: tiles.length,
-                        itemBuilder: (context, index) => tiles[index],
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
+    final selectedSource = layout == _TranslationLayout.grid
+        ? line.selectedSource
+        : line.selectedSource?.toLowerCase();
+    return [
+      for (final candidate in candidates)
+        _CandidateTile(
+          layout: layout,
+          label: candidate.label,
+          text: candidate.text,
+          cps: _calcCps(line, candidate.text),
+          cpsColor: _cpsColor(_calcCps(line, candidate.text)),
+          isSelected: selectedSource == candidate.source,
+          onTap: () => onTapCandidate(candidate.source, candidate.text, 'tap'),
+          onEdit: () => onEditCandidate(candidate.source, candidate.text),
         ),
-      ),
-    );
+      if (layout == _TranslationLayout.mobile) const SizedBox(height: 12),
+      if (!sourceReview)
+        _VoiceTile(
+          layout: layout,
+          text: line.candVoice ?? '',
+          isSelected: selectedSource == 'voice',
+          isListening: isLocalListening,
+          isRecordingOpenAi: isOpenAiRecording,
+          openAiBusy: openAiBusy,
+          statusText: statusText,
+          cps: _calcCps(line, line.candVoice ?? ''),
+          cpsColor: _cpsColor(_calcCps(line, line.candVoice ?? '')),
+          onMic: onMic,
+          onRefine: onRefine,
+          onUse: (text) => onTapCandidate('voice', text, 'voice'),
+          onEdit: () => onEditCandidate('voice', line.candVoice ?? ''),
+        ),
+    ];
   }
 
   static double _calcCps(SubtitleLine l, String text) {
@@ -2884,6 +2824,131 @@ class _LineJumpCounterState extends State<_LineJumpCounter> {
   }
 }
 
+bool get _isWindowsOrMacOS =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+enum _TranslationLayout { mobile, grid, rows }
+
+class _DesktopTranslationRow extends StatelessWidget {
+  const _DesktopTranslationRow({
+    required this.label,
+    required this.content,
+    required this.actions,
+    required this.isSelected,
+    this.onTap,
+  });
+
+  final String label;
+  final Widget content;
+  final Widget actions;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final heading = Row(
+      children: [
+        if (onTap != null) ...[
+          Icon(
+            isSelected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked,
+            size: 18,
+            color: isSelected ? colors.primary : colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+        ] else
+          const SizedBox(width: 26),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+    final translation = DefaultTextStyle.merge(
+      style: const TextStyle(fontSize: 22, height: 1.32),
+      child: content,
+    );
+    final controls = IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(36, 36),
+          padding: const EdgeInsets.all(6),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          iconSize: 18,
+        ),
+      ),
+      child: actions,
+    );
+
+    return Semantics(
+      selected: isSelected,
+      child: Material(
+        color: isSelected
+            ? Color.alphaBlend(colors.primary.withAlpha(28), colors.surface)
+            : Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: colors.outlineVariant),
+              left: BorderSide(
+                color: isSelected ? colors.primary : Colors.transparent,
+                width: 3,
+              ),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: BoxConstraints(
+                minHeight: MediaQuery.sizeOf(context).height < 850 ? 48 : 64,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              alignment: AlignmentDirectional.centerStart,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final labelWidth =
+                      26 + MediaQuery.textScalerOf(context).scale(78);
+                  if (constraints.maxWidth < labelWidth + 406) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading,
+                        const SizedBox(height: 4),
+                        translation,
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: controls,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      SizedBox(width: labelWidth, child: heading),
+                      const SizedBox(width: 12),
+                      Expanded(child: translation),
+                      const SizedBox(width: 12),
+                      controls,
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CandidateTile extends StatelessWidget {
   const _CandidateTile({
     required this.label,
@@ -2893,7 +2958,7 @@ class _CandidateTile extends StatelessWidget {
     required this.cpsColor,
     required this.onEdit,
     this.isSelected = false,
-    this.grid = false,
+    required this.layout,
   });
   final String label;
   final String text;
@@ -2902,11 +2967,33 @@ class _CandidateTile extends StatelessWidget {
   final Color? cpsColor;
   final VoidCallback onEdit;
   final bool isSelected;
-  final bool grid;
+  final _TranslationLayout layout;
 
   @override
   Widget build(BuildContext context) {
-    if (grid) {
+    if (layout == _TranslationLayout.rows) {
+      return _DesktopTranslationRow(
+        label: label,
+        content: _LineLimitPreviewText(text: text),
+        isSelected: isSelected,
+        onTap: onTap,
+        actions: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 84,
+              child: _CpsBadge(cps: cps, color: cpsColor),
+            ),
+            IconButton(
+              tooltip: 'Edit $label',
+              icon: const Icon(Icons.edit, size: 18),
+              onPressed: onEdit,
+            ),
+          ],
+        ),
+      );
+    }
+    if (layout == _TranslationLayout.grid) {
       return Card(
         margin: EdgeInsets.zero,
         color: isSelected
@@ -3326,7 +3413,7 @@ class _VoiceTile extends StatelessWidget {
     required this.onRefine,
     required this.onUse,
     required this.onEdit,
-    this.grid = false,
+    required this.layout,
   });
 
   final String text;
@@ -3342,7 +3429,7 @@ class _VoiceTile extends StatelessWidget {
   final VoidCallback onRefine;
   final void Function(String text) onUse;
   final VoidCallback onEdit;
-  final bool grid;
+  final _TranslationLayout layout;
 
   @override
   Widget build(BuildContext context) {
@@ -3361,7 +3448,71 @@ class _VoiceTile extends StatelessWidget {
       tooltip = 'Speak';
     }
 
-    if (grid) {
+    final desktopActions = <Widget>[
+      IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon),
+        onPressed: openAiBusy ? null : onMic,
+      ),
+      IconButton(
+        tooltip: 'Refine punctuation',
+        icon: const Icon(Icons.auto_fix_high),
+        onPressed: hasText && !openAiBusy ? onRefine : null,
+      ),
+      IconButton(
+        tooltip: 'Edit voice',
+        icon: const Icon(Icons.edit),
+        onPressed: onEdit,
+      ),
+      FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(56, 32)),
+        onPressed: hasText ? () => onUse(text) : null,
+        child: const Text('Use'),
+      ),
+    ];
+
+    if (layout == _TranslationLayout.rows) {
+      final theme = Theme.of(context);
+      return _DesktopTranslationRow(
+        label: 'My voice',
+        isSelected: isSelected,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasText)
+              _LineLimitPreviewText(text: text)
+            else
+              Text(
+                'Press the microphone and dictate your translation.',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            Text(
+              statusText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (cps > 0)
+              SizedBox(
+                width: 84,
+                child: _CpsBadge(cps: cps, color: cpsColor),
+              ),
+            ...desktopActions,
+          ],
+        ),
+      );
+    }
+
+    if (layout == _TranslationLayout.grid) {
       return Card(
         margin: EdgeInsets.zero,
         color: isSelected
@@ -3388,28 +3539,7 @@ class _VoiceTile extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
-                    IconButton(
-                      tooltip: tooltip,
-                      icon: Icon(icon),
-                      onPressed: openAiBusy ? null : onMic,
-                    ),
-                    IconButton(
-                      tooltip: 'Refine punctuation',
-                      icon: const Icon(Icons.auto_fix_high),
-                      onPressed: hasText && !openAiBusy ? onRefine : null,
-                    ),
-                    IconButton(
-                      tooltip: 'Edit voice',
-                      icon: const Icon(Icons.edit),
-                      onPressed: onEdit,
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(56, 32),
-                      ),
-                      onPressed: hasText ? () => onUse(text) : null,
-                      child: const Text('Use'),
-                    ),
+                    ...desktopActions,
                   ],
                 ),
               ),

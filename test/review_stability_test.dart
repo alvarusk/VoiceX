@@ -131,142 +131,172 @@ void main() {
     await db.close();
   });
 
-  testWidgets('desktop grid keeps five candidates and voice visible', (
-    tester,
-  ) async {
-    await (db.update(
-      db.subtitleLines,
-    )..where((t) => t.projectId.equals('one'))).write(
-      const SubtitleLinesCompanion(
-        name: Value('Natsumi'),
-        sourceText: Value(
-          '僕も仲間に入れって言うんでしょ！{boku mo nakama ni irete tte iun desho!}',
+  testWidgets(
+    'desktop review aligns six translation rows',
+    (tester) async {
+      await (db.update(
+        db.subtitleLines,
+      )..where((t) => t.projectId.equals('one'))).write(
+        const SubtitleLinesCompanion(
+          name: Value('Natsumi'),
+          sourceText: Value(
+            '僕も仲間に入れって言うんでしょ！{boku mo nakama ni irete tte iun desho!}',
+          ),
+          candFinal: Value('Ibas a pedirles que te dejaran ir.'),
+          candGpt: Value('Ibas a pedirles que te dejaran ir con ellos.'),
+          candClaude: Value('Ibas a pedir que te dejaran unirte, ¿a que sí?'),
+          candGemini: Value(
+            'Ibas a decir que te dejaran ir con ellos, ¿verdad?',
+          ),
+          candDeepseek: Value(
+            'Seguro que dices que te deje apuntarme a mí también.',
+          ),
+          candVoice: Value('Ibas a pedirles que te dejaran ir con ellos.'),
+          selectedSource: Value('final'),
         ),
-        candFinal: Value('Ibas a pedirles que te dejaran ir.'),
-        candGpt: Value('Ibas a pedirles que te dejaran ir con ellos.'),
-        candClaude: Value('Ibas a pedir que te dejaran unirte, ¿a que sí?'),
-        candGemini: Value('Ibas a decir que te dejaran ir con ellos, ¿verdad?'),
-        candDeepseek: Value(
-          'Seguro que dices que te deje apuntarme a mí también.',
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1920, 1080);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final captureKey = GlobalKey();
+      const previewFont = String.fromEnvironment('REVIEW_FONT');
+      const previewJapanese = String.fromEnvironment('REVIEW_JAPANESE_FONT');
+      const previewIcons = String.fromEnvironment('REVIEW_ICONS');
+      for (final (family, path) in [
+        ('ReviewUI', previewFont),
+        ('ReviewJapanese', previewJapanese),
+        ('MaterialIcons', previewIcons),
+      ]) {
+        if (path.isNotEmpty) {
+          await tester.runAsync(() async {
+            final loader = FontLoader(family)
+              ..addFont(File(path).readAsBytes().then(ByteData.sublistView));
+            await loader.load();
+          });
+        }
+      }
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: captureKey,
+          child: MaterialApp(
+            theme: ThemeData(
+              brightness: Brightness.dark,
+              useMaterial3: true,
+              fontFamily: previewFont.isEmpty ? null : 'ReviewUI',
+              fontFamilyFallback: previewJapanese.isEmpty
+                  ? null
+                  : ['ReviewJapanese'],
+            ),
+            home: ReviewPage(db: db, projectId: 'one'),
+          ),
         ),
-        candVoice: Value('Ibas a pedirles que te dejaran ir con ellos.'),
-      ),
-    );
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1920, 1080);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final captureKey = GlobalKey();
-    const previewFont = String.fromEnvironment('REVIEW_FONT');
-    const previewJapanese = String.fromEnvironment('REVIEW_JAPANESE_FONT');
-    const previewIcons = String.fromEnvironment('REVIEW_ICONS');
-    for (final (family, path) in [
-      ('ReviewUI', previewFont),
-      ('ReviewJapanese', previewJapanese),
-      ('MaterialIcons', previewIcons),
-    ]) {
-      if (path.isNotEmpty) {
+      );
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      const rowLabels = [
+        'FINAL',
+        'GPT',
+        'Claude',
+        'Gemini',
+        'DeepSeek',
+        'My voice',
+      ];
+      for (final label in rowLabels) {
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+      final list = find.byKey(const ValueKey('desktop-review-rows'));
+      expect(list, findsOneWidget);
+      final firstLabel = tester.getTopLeft(find.text(rowLabels.first));
+      for (final (index, current) in rowLabels.indexed.skip(1)) {
+        expect(
+          tester.getCenter(find.text(current)).dy,
+          greaterThan(tester.getCenter(find.text(rowLabels[index - 1])).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text(current)).dx,
+          closeTo(firstLabel.dx, 1),
+        );
+      }
+      final translation = find.text('Ibas a pedirles que te dejaran ir.');
+      final editor = find.byTooltip('Edit FINAL');
+      final translationWidget = tester.widget<Text>(translation);
+      expect(translationWidget.textSpan?.style?.fontSize, 22);
+      expect(tester.getTopLeft(translation).dx, greaterThan(firstLabel.dx));
+      expect(
+        tester.getTopLeft(editor).dx,
+        greaterThan(tester.getTopLeft(translation).dx),
+      );
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.byIcon(Icons.radio_button_checked),
+        ),
+        findsOneWidget,
+      );
+      if (const bool.fromEnvironment('CAPTURE_REVIEW')) {
         await tester.runAsync(() async {
-          final loader = FontLoader(family)
-            ..addFont(File(path).readAsBytes().then(ByteData.sublistView));
-          await loader.load();
+          final boundary =
+              captureKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File(
+            'build/review_rows_desktop.png',
+          ).writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
         });
       }
-    }
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: captureKey,
-        child: MaterialApp(
-          theme: ThemeData(
-            brightness: Brightness.dark,
-            useMaterial3: true,
-            fontFamily: previewFont.isEmpty ? null : 'ReviewUI',
-            fontFamilyFallback: previewJapanese.isEmpty
-                ? null
-                : ['ReviewJapanese'],
-          ),
-          home: ReviewPage(db: db, projectId: 'one'),
-        ),
-      ),
-    );
-    for (var i = 0; i < 15; i++) {
+      tester.view.physicalSize = const Size(1366, 768);
+      await tester.pumpAndSettle();
+      for (final label in rowLabels.take(5)) {
+        expect(
+          find.text(label).hitTestable(),
+          findsOneWidget,
+          reason: 'Laptop: $label must stay visible',
+        );
+      }
+      await tester.tap(editor);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit final'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      final scrollable = find
+          .descendant(of: list, matching: find.byType(Scrollable))
+          .first;
+      final voice = find.text('My voice');
+      await tester.scrollUntilVisible(voice, 120, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(voice.hitTestable(), findsOneWidget);
+
+      tester.view.physicalSize = const Size(540, 768);
+      await tester.pumpAndSettle();
+      expect(list, findsOneWidget);
+      await tester.ensureVisible(list);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(voice, 120, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(voice.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
       );
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
-    for (final label in [
-      'FINAL',
-      'GPT',
-      'Claude',
-      'Gemini',
-      'DeepSeek',
-      'My voice',
-    ]) {
-      expect(find.text(label).hitTestable(), findsOneWidget);
-    }
-    expect(find.byKey(const ValueKey('desktop-review-grid')), findsOneWidget);
-    for (final (left, right) in [
-      ('FINAL', 'GPT'),
-      ('Claude', 'Gemini'),
-      ('DeepSeek', 'My voice'),
-    ]) {
-      expect(
-        tester.getTopLeft(find.text(left)).dy,
-        closeTo(tester.getTopLeft(find.text(right)).dy, 8),
-      );
-      expect(
-        tester.getTopLeft(find.text(left)).dx,
-        lessThan(tester.getTopLeft(find.text(right)).dx),
-      );
-    }
-    expect(
-      tester.getTopLeft(find.text('FINAL')).dy,
-      lessThan(tester.getTopLeft(find.text('Claude')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.text('Claude')).dy,
-      lessThan(tester.getTopLeft(find.text('DeepSeek')).dy),
-    );
-    if (const bool.fromEnvironment('CAPTURE_REVIEW')) {
-      await tester.runAsync(() async {
-        final boundary =
-            captureKey.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        final image = await boundary.toImage();
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File(
-          'build/review_grid_desktop.png',
-        ).writeAsBytes(bytes!.buffer.asUint8List());
-        image.dispose();
-      });
-    }
-    tester.view.physicalSize = const Size(1366, 768);
-    await tester.pumpAndSettle();
-    for (final label in [
-      'FINAL',
-      'GPT',
-      'Claude',
-      'Gemini',
-      'DeepSeek',
-      'My voice',
-    ]) {
-      expect(
-        find.text(label).hitTestable(),
-        findsOneWidget,
-        reason: 'Laptop: $label must stay visible',
-      );
-    }
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 1));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 1));
-    await db.close();
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      await tester.pump(const Duration(milliseconds: 1));
+      await db.close();
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
 
   testWidgets(
     'JAP-only review saves a note without selecting a translation',
