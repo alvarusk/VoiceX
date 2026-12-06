@@ -312,13 +312,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pub-
       - name: Cache Gradle (Linux)
-        uses: actions/cache@v5
+        id: android-gradle-cache
+        uses: actions/cache/restore@v5
         with:
           path: |
-            ~/.gradle
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/pubspec.lock') }}
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-${{ runner.arch }}-android-gradle-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock', 'android/**/*.gradle*', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-
+            ${{ runner.os }}-${{ runner.arch }}-android-gradle-${{ env.FLUTTER_VERSION }}-
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
@@ -340,35 +342,51 @@ jobs:
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
           storeFile=keystores/upload.jks
           EOF
-      - name: Build APK release (deprecated; prefer AAB)
-        run: >
-          flutter build apk --release
-          --build-name $APP_VERSION_NAME
-          --build-number $APP_VERSION_CODE
-          --target-platform android-arm64
-          --dart-define SUPABASE_URL=$SUPABASE_URL
-          --dart-define SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-          --dart-define SUPABASE_USER_EMAIL=$SUPABASE_USER_EMAIL
-          --dart-define SUPABASE_USER_PASSWORD=$SUPABASE_USER_PASSWORD
-          --dart-define R2_ACCOUNT_ID=$R2_ACCOUNT_ID
-          --dart-define R2_ACCESS_KEY=$R2_ACCESS_KEY
-          --dart-define R2_SECRET_KEY=$R2_SECRET_KEY
-          --dart-define R2_BUCKET=$R2_BUCKET
-          --dart-define R2_PUBLIC_BASE=$R2_PUBLIC_BASE
-      - name: Build AAB release
-        run: >
-          flutter build appbundle --release
-          --build-name $APP_VERSION_NAME
-          --build-number $APP_VERSION_CODE
-          --dart-define SUPABASE_URL=$SUPABASE_URL
-          --dart-define SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-          --dart-define SUPABASE_USER_EMAIL=$SUPABASE_USER_EMAIL
-          --dart-define SUPABASE_USER_PASSWORD=$SUPABASE_USER_PASSWORD
-          --dart-define R2_ACCOUNT_ID=$R2_ACCOUNT_ID
-          --dart-define R2_ACCESS_KEY=$R2_ACCESS_KEY
-          --dart-define R2_SECRET_KEY=$R2_SECRET_KEY
-          --dart-define R2_BUCKET=$R2_BUCKET
-          --dart-define R2_PUBLIC_BASE=$R2_PUBLIC_BASE
+      - name: Build Android APK and AAB
+        shell: bash
+        run: |
+          build_args=(
+            --release
+            --build-name "$APP_VERSION_NAME"
+            --build-number "$APP_VERSION_CODE"
+            --dart-define "SUPABASE_URL=$SUPABASE_URL"
+            --dart-define "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+            --dart-define "SUPABASE_USER_EMAIL=$SUPABASE_USER_EMAIL"
+            --dart-define "SUPABASE_USER_PASSWORD=$SUPABASE_USER_PASSWORD"
+            --dart-define "R2_ACCOUNT_ID=$R2_ACCOUNT_ID"
+            --dart-define "R2_ACCESS_KEY=$R2_ACCESS_KEY"
+            --dart-define "R2_SECRET_KEY=$R2_SECRET_KEY"
+            --dart-define "R2_BUCKET=$R2_BUCKET"
+            --dart-define "R2_PUBLIC_BASE=$R2_PUBLIC_BASE"
+          )
+          build_log="$(mktemp)"
+          trap 'rm -f -- "$build_log"' EXIT
+
+          build_android() {
+            local build_status
+            if flutter build "$@" "${build_args[@]}" 2>&1 | tee "$build_log"; then
+              return 0
+            else
+              build_status=$?
+            fi
+            if ! grep -Eq 'repo\.maven\.apache\.org/.*Received status code 429' "$build_log"; then
+              return "$build_status"
+            fi
+            echo "::warning::Maven Central returned HTTP 429. Retrying this build once in 60 seconds."
+            sleep 60
+            flutter build "$@" "${build_args[@]}"
+          }
+
+          build_android apk --target-platform android-arm64
+          build_android appbundle
+      - name: Save Gradle cache (Linux)
+        if: steps.android-gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.android-gradle-cache.outputs.cache-primary-key }}
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v6
         with:
