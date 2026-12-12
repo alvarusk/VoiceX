@@ -1246,129 +1246,94 @@ If in doubt, prefer these spellings as-is.
                     final timings = linesSnap.data ?? _lineTimings;
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        final isMobilePlatform =
-                            defaultTargetPlatform == TargetPlatform.android ||
-                            defaultTargetPlatform == TargetPlatform.iOS;
-                        final useStackedLayout =
-                            isMobilePlatform || constraints.maxWidth < 720;
-
-                        if (useStackedLayout) {
+                        if (isMobile || constraints.maxWidth < 720) {
                           final screenHeight = MediaQuery.sizeOf(
                             context,
                           ).height;
-                          final pageHeight = math
-                              .max(520.0, screenHeight * 0.72)
-                              .toDouble();
-                          final mobilePromptHeight = screenHeight * 0.24 < 120
-                              ? 120.0
-                              : math.min(220.0, screenHeight * 0.24).toDouble();
+                          final promptHeight = (screenHeight * 0.24).clamp(
+                            120.0,
+                            220.0,
+                          );
                           const reviewControlsHeight = 56.0;
-
-                          return Stack(
-                            children: [
-                              SingleChildScrollView(
+                          final availableHeight =
+                              constraints.maxHeight - reviewControlsHeight;
+                          // Keep a usable viewport for the line, including in landscape.
+                          final videoBudget = math.min(
+                            math.max(136.0, availableHeight * 0.44),
+                            availableHeight - 80,
+                          );
+                          final maxMobileVideoHeight = math.min(
+                            (constraints.maxWidth - 36) * 9 / 16,
+                            videoBudget - _VideoPanel.compactChromeHeight,
+                          );
+                          final videoHeight = isMobile
+                              ? math.min(_videoHeight, maxMobileVideoHeight)
+                              : _videoHeight;
+                          final video =
+                              !_showVideoPanel ||
+                                  (isMobile && maxMobileVideoHeight < 24)
+                              ? null
+                              : _VideoPanel(
+                                  controller: _videoController,
+                                  initFuture: _videoInit,
+                                  error: _videoError,
+                                  videoPath: _videoPath,
+                                  subtitle: _currentSubtitleText(_currentLine),
+                                  lineTimings: timings,
+                                  getLineText: _textFromTiming,
+                                  subtitleStartMs: _currentLine?.startMs,
+                                  subtitleEndMs: _currentLine?.endMs,
+                                  height: videoHeight,
+                                  compact: isMobile,
+                                  onDragResize: (delta) {
+                                    final minHeight = isMobile
+                                        ? math.min(48.0, maxMobileVideoHeight)
+                                        : 180.0;
+                                    final maxHeight = isMobile
+                                        ? maxMobileVideoHeight
+                                        : 520.0;
+                                    final next = (videoHeight + delta * 0.8)
+                                        .clamp(minHeight, maxHeight);
+                                    setState(
+                                      () => _videoHeight = next.toDouble(),
+                                    );
+                                  },
+                                  onBack: () =>
+                                      _nudgeVideo(const Duration(seconds: -5)),
+                                  onPlayPause: _togglePlayPause,
+                                  onPlaySegment: () {
+                                    final line = _currentLine;
+                                    if (line != null) {
+                                      _playSegment(line);
+                                    }
+                                  },
+                                  onForward: () =>
+                                      _nudgeVideo(const Duration(seconds: 5)),
+                                  onPrevLine: () => _gotoPrevious(project),
+                                  onNextLine: () => _gotoNext(project, total),
+                                  onHeightChanged: (h) =>
+                                      setState(() => _videoHeight = h),
+                                );
+                          final toolbar = Material(
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                            elevation: 2,
+                            child: SizedBox(
+                              height: reviewControlsHeight,
+                              child: Padding(
                                 padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  8,
+                                  12,
                                   0,
-                                  reviewControlsHeight,
-                                  0,
-                                  104,
                                 ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                child: Row(
                                   children: [
-                                    if (_showVideoPanel)
-                                      _VideoPanel(
-                                        controller: _videoController,
-                                        initFuture: _videoInit,
-                                        error: _videoError,
-                                        videoPath: _videoPath,
-                                        subtitle: _currentSubtitleText(
-                                          _currentLine,
-                                        ),
-                                        lineTimings: timings,
-                                        getLineText: _textFromTiming,
-                                        subtitleStartMs: _currentLine?.startMs,
-                                        subtitleEndMs: _currentLine?.endMs,
-                                        height: _videoHeight,
-                                        onDragResize: (delta) {
-                                          final next =
-                                              (_videoHeight + delta * 0.8)
-                                                  .clamp(180, 520);
-                                          setState(
-                                            () =>
-                                                _videoHeight = next.toDouble(),
-                                          );
-                                        },
-                                        onBack: () => _nudgeVideo(
-                                          const Duration(seconds: -5),
-                                        ),
-                                        onPlayPause: _togglePlayPause,
-                                        onPlaySegment: () {
-                                          final line = _currentLine;
-                                          if (line != null) {
-                                            _playSegment(line);
-                                          }
-                                        },
-                                        onForward: () => _nudgeVideo(
-                                          const Duration(seconds: 5),
-                                        ),
-                                        onPrevLine: () =>
-                                            _gotoPrevious(project),
-                                        onNextLine: () =>
-                                            _gotoNext(project, total),
-                                        onHeightChanged: (h) =>
-                                            setState(() => _videoHeight = h),
-                                      ),
-                                    if (_showPromptPanel)
-                                      _TranscriberPromptPanel(
-                                        promptText: _currentPromptText(
-                                          _currentLine,
-                                        ),
-                                        maxHeight: mobilePromptHeight,
-                                        margin: const EdgeInsets.fromLTRB(
-                                          12,
-                                          0,
-                                          12,
-                                          8,
-                                        ),
-                                      ),
-                                    SizedBox(
-                                      height: pageHeight,
-                                      child: _buildLinePager(
-                                        project: project,
-                                        total: total,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                child: Material(
-                                  color: Theme.of(
-                                    context,
-                                  ).scaffoldBackgroundColor,
-                                  elevation: 2,
-                                  child: SizedBox(
-                                    height: reviewControlsHeight,
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        12,
-                                        8,
-                                        12,
-                                        0,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: SingleChildScrollView(
-                                              scrollDirection: Axis.horizontal,
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
+                                    Expanded(
+                                      child: SingleChildScrollView(
+                                        scrollDirection: Axis.horizontal,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
                                             FilterChip(
                                               selected: _showVideoPanel,
                                               label: const Text('Video'),
@@ -1414,45 +1379,105 @@ If in doubt, prefer these spellings as-is.
                                               onReset: _resetReviewTimer,
                                               dense: true,
                                             ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          // Keep the microphone in the fixed
-                                          // mobile toolbar, outside the
-                                          // horizontally scrollable controls.
-                                          IconButton(
-                                            tooltip: _isRecording ||
-                                                    _speech.isListening
-                                                ? 'Stop microphone'
-                                                : 'Speak',
-                                            icon: Icon(
-                                              _isRecording ||
-                                                      _speech.isListening
-                                                  ? Icons.stop_circle
-                                                  : Icons.mic,
-                                            ),
-                                            color:
-                                                _isRecording ||
-                                                    _speech.isListening
-                                                ? Theme.of(
-                                                    context,
-                                                  ).colorScheme.error
-                                                : null,
-                                            onPressed:
-                                                _currentLine == null || _recBusy
-                                                ? null
-                                                : () => _toggleVoiceInput(
-                                                    project,
-                                                    _currentLine!,
-                                                    total,
-                                                  ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
+                                    // Keep the microphone in the fixed
+                                    // mobile toolbar, outside the
+                                    // horizontally scrollable controls.
+                                    IconButton(
+                                      tooltip:
+                                          _isRecording || _speech.isListening
+                                          ? 'Stop microphone'
+                                          : 'Speak',
+                                      icon: Icon(
+                                        _isRecording || _speech.isListening
+                                            ? Icons.stop_circle
+                                            : Icons.mic,
+                                      ),
+                                      color: _isRecording || _speech.isListening
+                                          ? Theme.of(context).colorScheme.error
+                                          : null,
+                                      onPressed:
+                                          _currentLine == null || _recBusy
+                                          ? null
+                                          : () => _toggleVoiceInput(
+                                              project,
+                                              _currentLine!,
+                                              total,
+                                            ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+
+                          if (isMobile) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                toolbar,
+                                ?video,
+                                Expanded(
+                                  child: _buildLinePager(
+                                    project: project,
+                                    total: total,
+                                    promptHeight: _showPromptPanel
+                                        ? promptHeight
+                                        : null,
                                   ),
                                 ),
+                              ],
+                            );
+                          }
+
+                          return Stack(
+                            children: [
+                              SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  0,
+                                  reviewControlsHeight,
+                                  0,
+                                  104,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    ?video,
+                                    if (_showPromptPanel)
+                                      _TranscriberPromptPanel(
+                                        promptText: _currentPromptText(
+                                          _currentLine,
+                                        ),
+                                        maxHeight: promptHeight,
+                                        margin: const EdgeInsets.fromLTRB(
+                                          12,
+                                          0,
+                                          12,
+                                          8,
+                                        ),
+                                      ),
+                                    SizedBox(
+                                      height: math.max(
+                                        520.0,
+                                        screenHeight * 0.72,
+                                      ),
+                                      child: _buildLinePager(
+                                        project: project,
+                                        total: total,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: toolbar,
                               ),
                             ],
                           );
@@ -1615,7 +1640,11 @@ If in doubt, prefer these spellings as-is.
     );
   }
 
-  Widget _buildLinePager({required Project project, required int total}) {
+  Widget _buildLinePager({
+    required Project project,
+    required int total,
+    double? promptHeight,
+  }) {
     return StreamBuilder<bool>(
       stream: _sourceReviewStream,
       builder: (context, snapshot) {
@@ -1629,6 +1658,7 @@ If in doubt, prefer these spellings as-is.
             total: total,
             sourceReview: snapshot.data!,
             actors: actors.data ?? const [],
+            promptHeight: promptHeight,
           ),
         );
       },
@@ -1640,6 +1670,7 @@ If in doubt, prefer these spellings as-is.
     required int total,
     required bool sourceReview,
     required List<String> actors,
+    required double? promptHeight,
   }) {
     return PageView.builder(
       controller: _pageController,
@@ -1677,11 +1708,21 @@ If in doubt, prefer these spellings as-is.
                             ? 'Listening...'
                             : 'Ready to dictate.'));
 
+            final promptText = promptHeight == null
+                ? ''
+                : _currentPromptText(line);
             return _LineCard(
               project: project,
               line: line,
               sourceReview: sourceReview,
               actors: actors,
+              prompt: promptText.isEmpty
+                  ? null
+                  : _TranscriberPromptPanel(
+                      promptText: promptText,
+                      maxHeight: promptHeight,
+                      margin: const EdgeInsets.only(bottom: 12),
+                    ),
               onNoteChanged: (note) => _svc.setReviewNote(line.lineId, note),
               showFinal: showFinal,
               showGpt: showGpt,
@@ -1821,6 +1862,17 @@ If in doubt, prefer these spellings as-is.
 typedef CandidateTap = void Function(String src, String txt, String method);
 
 class _VideoPanel extends StatelessWidget {
+  static const compactControlsHeight = 44.0;
+  static const compactPadding = 6.0;
+  static const resizeHandleHeight = 24.0;
+  static const footerGap = 4.0;
+  static const compactChromeHeight =
+      16 +
+      2 * compactPadding +
+      compactControlsHeight +
+      footerGap +
+      resizeHandleHeight;
+
   const _VideoPanel({
     required this.controller,
     required this.initFuture,
@@ -1840,6 +1892,7 @@ class _VideoPanel extends StatelessWidget {
     required this.onPrevLine,
     required this.onNextLine,
     required this.onHeightChanged,
+    this.compact = false,
   });
 
   final VideoPlayerController? controller;
@@ -1860,6 +1913,7 @@ class _VideoPanel extends StatelessWidget {
   final VoidCallback onPrevLine;
   final VoidCallback onNextLine;
   final ValueChanged<double> onHeightChanged;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1987,76 +2041,99 @@ class _VideoPanel extends StatelessWidget {
         ),
       ];
 
+      IconButton lineButton({required bool previous}) => IconButton(
+        tooltip: previous ? 'Previous line' : 'Next line',
+        icon: Icon(previous ? Icons.skip_previous : Icons.skip_next),
+        iconSize: compact ? 28 : 44,
+        style: compact
+            ? null
+            : IconButton.styleFrom(minimumSize: const Size(64, 64)),
+        onPressed: previous ? onPrevLine : onNextLine,
+      );
+
+      final time = Text(
+        '$positionText / $durationText',
+        maxLines: compact ? 1 : null,
+        overflow: compact ? TextOverflow.ellipsis : null,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      );
+
       return Card(
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(compact ? compactPadding : 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                // Reuse the space previously occupied by the two control rows.
-                height: height + 80,
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 56,
-                      child: IconButtonTheme(
-                        data: IconButtonThemeData(
-                          style: IconButton.styleFrom(
-                            iconSize: 30,
-                            minimumSize: const Size(48, 48),
+              if (compact) ...[
+                SizedBox(
+                  height: height,
+                  child: Center(child: player),
+                ),
+                SizedBox(
+                  height: compactControlsHeight,
+                  child: Row(
+                    children: [
+                      for (final button in [
+                        lineButton(previous: true),
+                        ...controls,
+                        lineButton(previous: false),
+                      ])
+                        Expanded(child: button),
+                    ],
+                  ),
+                ),
+              ] else
+                SizedBox(
+                  // Reuse the space previously occupied by the two control rows.
+                  height: height + 80,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 56,
+                        child: IconButtonTheme(
+                          data: IconButtonThemeData(
+                            style: IconButton.styleFrom(
+                              iconSize: 30,
+                              minimumSize: const Size(48, 48),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: controls,
                           ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: controls,
-                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Previous line',
-                      icon: const Icon(Icons.skip_previous),
-                      iconSize: 44,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(64, 64),
-                      ),
-                      onPressed: onPrevLine,
-                    ),
-                    Expanded(child: Center(child: player)),
-                    IconButton(
-                      tooltip: 'Next line',
-                      icon: const Icon(Icons.skip_next),
-                      iconSize: 44,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(64, 64),
-                      ),
-                      onPressed: onNextLine,
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      lineButton(previous: true),
+                      Expanded(child: Center(child: player)),
+                      lineButton(previous: false),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: footerGap),
               Row(
                 children: [
-                  const SizedBox(width: 64),
+                  if (!compact) const SizedBox(width: 64),
                   Expanded(
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onPanUpdate: (details) => onDragResize(details.delta.dy),
                       child: const SizedBox(
-                        height: 24,
+                        height: resizeHandleHeight,
                         child: Center(child: Icon(Icons.drag_handle, size: 16)),
                       ),
                     ),
                   ),
-                  Text(
-                    '$positionText / $durationText',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  if (compact)
+                    Flexible(
+                      child: SizedBox(
+                        height: resizeHandleHeight,
+                        child: Center(child: time),
+                      ),
+                    )
+                  else
+                    time,
                 ],
               ),
             ],
@@ -2161,6 +2238,7 @@ class _TranscriberPromptPanel extends StatelessWidget {
         ),
       ),
       child: SingleChildScrollView(
+        primary: false,
         child: Builder(
           builder: (context) {
             final baseStyle = DefaultTextStyle.of(
@@ -2310,6 +2388,7 @@ class _LineCard extends StatelessWidget {
     required this.line,
     required this.sourceReview,
     required this.actors,
+    this.prompt,
     required this.onNoteChanged,
     required this.showFinal,
     required this.showGpt,
@@ -2333,6 +2412,7 @@ class _LineCard extends StatelessWidget {
   final SubtitleLine line;
   final bool sourceReview;
   final List<String> actors;
+  final Widget? prompt;
   final Future<void> Function(String) onNoteChanged;
 
   final bool showFinal;
@@ -2403,6 +2483,7 @@ class _LineCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: ListView(
             children: [
+              ?prompt,
               Row(
                 children: [
                   Expanded(
@@ -3048,10 +3129,12 @@ class _CandidateTile extends StatelessWidget {
     return Card(
       color: isSelected ? Colors.green.withAlpha((0.12 * 255).round()) : null,
       child: ListTile(
-        title: Row(
+        title: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(label),
-            const SizedBox(width: 8),
             if (cps > 0 && cpsColor != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

@@ -132,6 +132,73 @@ void main() {
   });
 
   testWidgets(
+    'mobile review keeps the video above the scrolling line options',
+    (tester) async {
+      await (db.update(
+        db.subtitleLines,
+      )..where((t) => t.projectId.equals('one'))).write(
+        const SubtitleLinesCompanion(
+          candClaude: Value('Claude candidate'),
+          candGemini: Value('Gemini candidate'),
+          candDeepseek: Value('Last translation option'),
+        ),
+      );
+      tester.view.physicalSize = const Size(390, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReviewPage(db: db, projectId: 'one'),
+        ),
+      );
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      final video = find.byTooltip('Rewind 5s');
+      final pager = find.byType(PageView);
+      final lastOption = find.text('Last translation option').hitTestable();
+      final videoPosition = tester.getCenter(video);
+      expect(tester.getRect(pager).bottom, lessThanOrEqualTo(760));
+      expect(lastOption, findsNothing);
+      await tester.dragFrom(tester.getCenter(pager), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(lastOption, findsOneWidget);
+      expect(tester.getCenter(video), videoPosition);
+
+      final videoToggle = find.widgetWithText(FilterChip, 'Video');
+      final withVideo = tester.getSize(pager).height;
+      await tester.tap(videoToggle);
+      await tester.pumpAndSettle();
+      expect(video, findsNothing);
+      expect(tester.getSize(pager).height, greaterThan(withVideo));
+      await tester.tap(videoToggle);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(video), videoPosition);
+
+      tester.view.physicalSize = const Size(760, 390);
+      await tester.pumpAndSettle();
+      expect(video.hitTestable(), findsOneWidget);
+      expect(tester.getSize(pager).height, greaterThanOrEqualTo(80));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
     'desktop review aligns six translation rows',
     (tester) async {
       await (db.update(
