@@ -331,6 +331,28 @@ void main() {
       await tester.tap(editor);
       await tester.pumpAndSettle();
       expect(find.text('Edit final'), findsOneWidget);
+      final field = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      final taggedText = '${r'{\i1}'}${'A' * 40}${r'{\i0}'}!\n{note}Hola';
+      await tester.enterText(field, taggedText);
+      await tester.pump();
+      expect(find.text('41'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('CPS 45.0'), findsOneWidget);
+      final span = tester
+          .widget<TextField>(field)
+          .controller!
+          .buildTextSpan(context: tester.element(field), withComposing: false);
+      expect(span.toPlainText(), taggedText);
+      expect(
+        span.children!
+            .whereType<TextSpan>()
+            .where((span) => span.style?.color == Colors.red)
+            .map((span) => span.text),
+        ['!'],
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 

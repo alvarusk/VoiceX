@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' hide Column, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voicex/db/app_db.dart';
 import 'package:voicex/review/actor_editor.dart';
@@ -77,7 +78,7 @@ void main() {
           home: Scaffold(
             body: ActorEditor(
               initialValue: 'Natsumi',
-              actors: const ['Keroro', 'Natsumi'],
+              actors: const ['Keroro pequeño', 'Natsumi'],
               onSave: (value) async {
                 saved.add(value);
               },
@@ -88,12 +89,18 @@ void main() {
       expect(find.byTooltip('Save actor'), findsNothing);
       await tester.tap(find.byTooltip('Choose actor'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Keroro').last);
+      await tester.tap(find.text('Keroro pequeño').last);
       await tester.pumpAndSettle();
+      expect(saved.last, 'Keroro pequeño');
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'Keroro');
+      await tester.pumpAndSettle();
+      expect(find.text('Keroro pequeño'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, 'Keroro');
       expect(saved.last, 'Keroro');
-      await tester.enterText(find.byType(TextField), 'Original actor');
-      await tester.pump();
-      expect(saved.last, 'Original actor');
+      expect(find.text('Keroro pequeño'), findsNothing);
       await tester.enterText(find.byType(TextField), '');
       await tester.pump();
       expect(saved.last, '');

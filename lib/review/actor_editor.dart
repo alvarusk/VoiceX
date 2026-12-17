@@ -94,11 +94,11 @@ class _ActorEditorState extends State<ActorEditor> {
           ),
         ),
       ),
-      fieldViewBuilder: (context, controller, focus, onSubmitted) => TextField(
+      fieldViewBuilder: (context, controller, focus, _) => TextField(
         controller: controller,
         focusNode: focus,
+        // Typing already saves the actor. Enter just finishes editing.
         onChanged: _save,
-        onSubmitted: (_) => onSubmitted(),
         decoration: InputDecoration(
           labelText: 'Actor',
           hintText: 'No actor',

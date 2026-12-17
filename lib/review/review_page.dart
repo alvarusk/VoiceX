@@ -23,6 +23,13 @@ import 'source_review_flags.dart';
 import 'actor_editor.dart';
 import '../sync/cloud_sync_service.dart';
 
+final _subtitleTag = RegExp(r'\{[^{}\r\n]*\}');
+final _subtitleLineMarkers = RegExp('${_subtitleTag.pattern}|\r');
+final _subtitleWord = RegExp(
+  '(?:${_subtitleTag.pattern}|'
+  r'[^\s])+',
+);
+
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key, required this.db, required this.projectId});
   final AppDatabase db;
@@ -2190,22 +2197,22 @@ class _VideoPanel extends StatelessWidget {
   }
 
   String _wrapSubtitle(String text, int maxChars) {
-    final words = text.split(RegExp(r'\s+'));
     final buffer = StringBuffer();
-    int lineLen = 0;
-    for (final word in words) {
-      if (lineLen + word.length + (lineLen == 0 ? 0 : 1) > maxChars) {
-        buffer.write('\n');
-        buffer.write(word);
-        lineLen = word.length;
-      } else {
-        if (lineLen > 0) {
+    var lineLen = 0;
+    for (final match in _subtitleWord.allMatches(text)) {
+      final word = match.group(0)!;
+      final wordLength = word.replaceAll(_subtitleTag, '').length;
+      if (buffer.isNotEmpty) {
+        if (lineLen + 1 + wordLength > maxChars) {
+          buffer.write('\n');
+          lineLen = 0;
+        } else {
           buffer.write(' ');
           lineLen += 1;
         }
-        buffer.write(word);
-        lineLen += word.length;
       }
+      buffer.write(word);
+      lineLen += wordLength;
     }
     return buffer.toString();
   }
@@ -2687,7 +2694,10 @@ class _LineCard extends StatelessWidget {
   }
 
   static double _calcCps(SubtitleLine l, String text) {
-    final clean = text.trim().replaceAll('\r', '').replaceAll('\n', '');
+    final clean = text
+        .replaceAll(_subtitleLineMarkers, '')
+        .trim()
+        .replaceAll('\n', '');
     if (clean.isEmpty) return 0;
     final durationSec = math.max(0.01, (l.endMs - l.startMs) / 1000);
     return clean.length / durationSec;
@@ -3228,15 +3238,33 @@ List<InlineSpan> _buildLineLimitSpans(
 
   for (var i = 0; i < lines.length; i++) {
     final line = lines[i];
-    if (line.length <= maxCharsPerLine) {
+    if (line.replaceAll(_subtitleLineMarkers, '').length <= maxCharsPerLine) {
       spans.add(TextSpan(text: line, style: baseStyle));
     } else {
-      spans.add(
-        TextSpan(text: line.substring(0, maxCharsPerLine), style: baseStyle),
-      );
-      spans.add(
-        TextSpan(text: line.substring(maxCharsPerLine), style: overflowStyle),
-      );
+      var remaining = maxCharsPerLine;
+      var start = 0;
+
+      void addVisibleText(int end) {
+        final split = math.min(start + remaining, end);
+        if (start < split) {
+          spans.add(
+            TextSpan(text: line.substring(start, split), style: baseStyle),
+          );
+          remaining -= split - start;
+        }
+        if (split < end) {
+          spans.add(
+            TextSpan(text: line.substring(split, end), style: overflowStyle),
+          );
+        }
+      }
+
+      for (final marker in _subtitleLineMarkers.allMatches(line)) {
+        addVisibleText(marker.start);
+        spans.add(TextSpan(text: marker.group(0), style: baseStyle));
+        start = marker.end;
+      }
+      addVisibleText(line.length);
     }
     if (i < lines.length - 1) {
       spans.add(TextSpan(text: '\n', style: baseStyle));
@@ -3295,12 +3323,9 @@ class _EditDialogState extends State<_EditDialog> {
     if (mounted) setState(() {});
   }
 
-  int _visibleCharCount(String value) {
-    return value.replaceAll('\r', '').replaceAll('\n', '').length;
-  }
-
-  List<int> get _lineCharacterCounts =>
-      _controller.text.split('\n').map(_visibleCharCount).toList();
+  Iterable<int> get _lineCharacterCounts => _controller.text
+      .split('\n')
+      .map((line) => line.replaceAll(_subtitleLineMarkers, '').length);
 
   double get _cps => _LineCard._calcCps(widget.line, _controller.text);
 
