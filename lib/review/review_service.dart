@@ -849,6 +849,26 @@ class ReviewService {
         .write(SessionLogsCompanion(endedAtMs: Value(now)));
   }
 
+  Future<void> saveWindowsSession({
+    required String sessionId,
+    required String projectId,
+    required int startedAtMs,
+    required int endedAtMs,
+  }) async {
+    await db
+        .into(db.sessionLogs)
+        .insertOnConflictUpdate(
+          SessionLogsCompanion.insert(
+            sessionId: sessionId,
+            projectId: projectId,
+            deviceId: SettingsService.instance.deviceId,
+            platform: 'windows',
+            startedAtMs: startedAtMs,
+            endedAtMs: Value(endedAtMs),
+          ),
+        );
+  }
+
   Stream<SessionDurationSummary> watchSessionDurations(String projectId) {
     final q = (db.select(
       db.sessionLogs,
@@ -857,17 +877,20 @@ class ReviewService {
   }
 
   SessionDurationSummary _computeSessionDurations(List<SessionLog> sessions) {
-    if (sessions.isEmpty) {
-      return SessionDurationSummary(totalMs: 0, byPlatform: {});
-    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final events = <_SessionEvent>[];
     for (final s in sessions) {
+      // Older Windows sessions left open have no confirmed end time.
+      if (s.platform == 'windows' && s.endedAtMs == null) continue;
       final end = s.endedAtMs ?? now;
+      if (end <= s.startedAtMs) continue;
       events.add(
         _SessionEvent(time: s.startedAtMs, type: _Evt.start, session: s),
       );
       events.add(_SessionEvent(time: end, type: _Evt.end, session: s));
+    }
+    if (events.isEmpty) {
+      return SessionDurationSummary(totalMs: 0, byPlatform: {});
     }
     events.sort((a, b) {
       final cmp = a.time.compareTo(b.time);

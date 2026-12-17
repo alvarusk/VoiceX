@@ -21,6 +21,7 @@ import 'review_service.dart';
 import 'source_review.dart';
 import 'source_review_flags.dart';
 import 'actor_editor.dart';
+import 'windows_review_session.dart';
 import '../sync/cloud_sync_service.dart';
 
 final _subtitleTag = RegExp(r'\{[^{}\r\n]*\}');
@@ -60,6 +61,7 @@ class _ReviewPageState extends State<ReviewPage> {
   bool _showPromptPanel = true;
   bool _handlingPop = false;
   bool _sessionStarted = false;
+  WindowsReviewSession? _windowsSession;
   String _currentSubtitleText(SubtitleLine? line) {
     if (line == null) return '';
     final sel = _stripSubtitleTags(line.selectedText ?? '');
@@ -101,6 +103,10 @@ class _ReviewPageState extends State<ReviewPage> {
     if (_sessionStarted) return;
     _sessionStarted = true;
     final platform = _platformName();
+    if (platform == 'windows') {
+      _windowsSession = WindowsReviewSession(_svc, projectId);
+      return;
+    }
     unawaited(
       _svc.startSession(projectId, platform).catchError((error) {
         debugPrint('Could not start review session: $error');
@@ -110,12 +116,18 @@ class _ReviewPageState extends State<ReviewPage> {
 
   void _endSession() {
     if (!_sessionStarted) return;
+    _sessionStarted = false;
+    final windowsSession = _windowsSession;
+    if (windowsSession != null) {
+      _windowsSession = null;
+      unawaited(windowsSession.close());
+      return;
+    }
     unawaited(
       _svc.endSession(widget.projectId).catchError((error) {
         debugPrint('Could not end review session: $error');
       }),
     );
-    _sessionStarted = false;
   }
 
   Future<bool> _confirmExitIfDirty(Project project) async {

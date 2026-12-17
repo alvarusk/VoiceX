@@ -27,6 +27,11 @@ void main() {
           const MethodChannel('com.llfbandit.record/messages'),
           (_) async => null,
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('voicex/review_activity'),
+          (_) async => null,
+        );
     SharedPreferences.setMockInitialValues({});
     await SettingsService.instance.init();
     db = AppDatabase(NativeDatabase.memory());
